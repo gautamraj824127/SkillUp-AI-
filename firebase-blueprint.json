@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "Course": {
+      "title": "Course",
+      "description": "Skill development course across one of the 7 Skill Up AI categories with bilingual English and Hindi metadata.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "description": "Course title in English (2-120 chars)." },
+        "titleHi": { "type": "string", "description": "Course title in simple Hindi (2-120 chars)." },
+        "category": {
+          "type": "string",
+          "description": "One of the 7 Skill Up AI learning categories.",
+          "enum": [
+            "DIGITAL_MARKETING",
+            "GRAPHIC_DESIGNING",
+            "COMMUNICATION_SKILLS",
+            "AI_TOOLS_PROMPTING",
+            "FREELANCING",
+            "COMPUTER_SKILLS",
+            "ENTREPRENEURSHIP"
+          ]
+        },
+        "descriptionEn": { "type": "string", "description": "Course summary in English (5-1000 chars)." },
+        "descriptionHi": { "type": "string", "description": "Course summary in Hindi (5-1000 chars)." },
+        "level": {
+          "type": "string",
+          "description": "Difficulty level.",
+          "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"]
+        },
+        "instructor": { "type": "string", "description": "Instructor name (2-80 chars)." },
+        "durationLabel": { "type": "string", "description": "Estimated duration display label (2-40 chars)." },
+        "thumbnailKey": {
+          "type": "string",
+          "description": "Pre-bundled drawable banner key.",
+          "enum": ["digital_ai", "creative_career"]
+        },
+        "rating": { "type": "number", "description": "Course rating between 0.0 and 5.0." },
+        "lessonCount": { "type": "integer", "description": "Number of lessons in the course (0-100)." },
+        "published": { "type": "boolean", "description": "Whether the course is visible to students." },
+        "createdBy": { "type": "string", "description": "Admin UID who created the course." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "titleEn", "titleHi", "category", "descriptionEn", "descriptionHi",
+        "level", "instructor", "durationLabel", "thumbnailKey", "rating",
+        "lessonCount", "published", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Bilingual lesson with study notes, attached learning materials, and interactive quiz questions.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "description": "Parent course document ID." },
+        "orderIndex": { "type": "integer", "description": "Zero-based display order." },
+        "titleEn": { "type": "string", "description": "Lesson title in English." },
+        "titleHi": { "type": "string", "description": "Lesson title in simple Hindi." },
+        "contentEn": { "type": "string", "description": "Lesson study material in English." },
+        "contentHi": { "type": "string", "description": "Lesson study material in simple Hindi." },
+        "durationMinutes": { "type": "integer", "description": "Estimated reading/practice minutes." },
+        "materials": { "type": "array", "description": "Bounded list (max 10) of study resource maps." },
+        "quizQuestions": { "type": "array", "description": "Bounded list (max 10) of multiple-choice quiz question maps." },
+        "published": { "type": "boolean", "description": "Whether the lesson is published to learners." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "courseId", "orderIndex", "titleEn", "titleHi", "contentEn", "contentHi",
+        "durationMinutes", "materials", "quizQuestions", "published", "createdAt", "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student learning profile, preferences, streaks, favorites, and summary counters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "displayName": { "type": "string", "description": "Student display name (1-60 chars)." },
+        "careerGoal": { "type": "string", "description": "Target career skill or goal (0-120 chars)." },
+        "language": { "type": "string", "enum": ["en", "hi"], "description": "Preferred UI and AI tutor language." },
+        "xp": { "type": "integer", "description": "Total experience points earned." },
+        "streakDays": { "type": "integer", "description": "Daily practice streak count." },
+        "favoriteCourseIds": { "type": "array", "description": "Bounded list (max 50) of saved course IDs." },
+        "enrolledCoursesCount": { "type": "integer", "description": "Count of active/completed enrollments." },
+        "completedCoursesCount": { "type": "integer", "description": "Count of completed courses." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "displayName", "careerGoal", "language", "xp", "streakDays",
+        "favoriteCourseIds", "enrolledCoursesCount", "completedCoursesCount", "createdAt", "updatedAt"
+      ]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student enrollment progress, completed lessons, and best quiz score for a specific course.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner student UID." },
+        "courseId": { "type": "string", "description": "Enrolled course ID." },
+        "courseTitle": { "type": "string", "description": "Denormalized course title for dashboard rendering." },
+        "courseCategory": { "type": "string", "description": "Denormalized category enum." },
+        "completedLessonIds": { "type": "array", "description": "Bounded list (max 100) of completed lesson IDs." },
+        "progressPercent": { "type": "integer", "description": "Completion percentage 0-100." },
+        "quizBestScore": { "type": "integer", "description": "Best quiz score 0-100." },
+        "status": { "type": "string", "enum": ["active", "completed"], "description": "Enrollment completion status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "courseId", "courseTitle", "courseCategory", "completedLessonIds",
+        "progressPercent", "quizBestScore", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Daily practical skill micro-task for a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner student UID." },
+        "titleEn": { "type": "string", "description": "Task title in English." },
+        "titleHi": { "type": "string", "description": "Task title in simple Hindi." },
+        "category": { "type": "string", "description": "Learning category enum." },
+        "xpReward": { "type": "integer", "description": "XP awarded upon completion." },
+        "dateKey": { "type": "string", "description": "ISO date key e.g. 2026-12-02." },
+        "completed": { "type": "boolean", "description": "Whether the task is completed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "titleEn", "titleHi", "category", "xpReward", "dateKey",
+        "completed", "createdAt", "updatedAt"
+      ]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Verifiable course completion certificate earned by a student or issued by an Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Recipient student UID." },
+        "studentName": { "type": "string", "description": "Recipient display name on certificate." },
+        "courseId": { "type": "string", "description": "Completed course ID." },
+        "courseTitle": { "type": "string", "description": "Completed course title." },
+        "scorePercent": { "type": "integer", "description": "Quiz mastery score 0-100." },
+        "verificationCode": { "type": "string", "description": "Unique Skill Up AI certificate verification code." },
+        "status": { "type": "string", "enum": ["issued", "revoked"], "description": "Certificate validity status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "studentName", "courseId", "courseTitle", "scorePercent",
+        "verificationCode", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator membership document.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Administrator UID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "YouTubeSkillPlaylist": {
+      "title": "YouTubeSkillPlaylist",
+      "description": "Cached AI-curated YouTube educational video playlist for one of the 7 existing Skill Up AI skill categories.",
+      "type": "object",
+      "properties": {
+        "categoryId": {
+          "type": "string",
+          "enum": [
+            "DIGITAL_MARKETING",
+            "GRAPHIC_DESIGNING",
+            "COMMUNICATION_SKILLS",
+            "AI_TOOLS_PROMPTING",
+            "FREELANCING",
+            "COMPUTER_SKILLS",
+            "ENTREPRENEURSHIP"
+          ],
+          "description": "Exact existing SkillCategory identifier matching the document ID."
+        },
+        "skillNameEn": { "type": "string", "description": "English skill display name." },
+        "skillNameHi": { "type": "string", "description": "Hindi skill display name." },
+        "searchQueryUsed": { "type": "string", "description": "YouTube Data API v3 query string used for curation." },
+        "sourceScopeNote": { "type": "string", "description": "Transparent note stating curation comes from a sample of public embeddable tutorials and AI scores are internal metrics." },
+        "published": { "type": "boolean", "description": "Whether this curated playlist is visible to students." },
+        "videoCount": { "type": "integer", "description": "Total curated videos in this playlist (0-18)." },
+        "beginnerCount": { "type": "integer", "description": "Number of Beginner videos (0-18)." },
+        "intermediateCount": { "type": "integer", "description": "Number of Intermediate videos (0-18)." },
+        "advancedCount": { "type": "integer", "description": "Number of Advanced videos (0-18)." },
+        "averageAiScore": { "type": "integer", "description": "Average internal Skill Up AI quality score (0-100)." },
+        "featuredChannels": { "type": "array", "description": "Bounded list (max 8) of distinct educational YouTube channel names." },
+        "videos": { "type": "array", "description": "Bounded ordered list (max 18) of curated YouTube video metadata and internal AI scores." },
+        "refreshedBy": { "type": "string", "description": "UID of the signed-in user or Admin who last refreshed this cache." },
+        "refreshedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when this playlist cache was last refreshed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on initial creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on every update." }
+      },
+      "required": [
+        "categoryId", "skillNameEn", "skillNameHi", "searchQueryUsed", "sourceScopeNote",
+        "published", "videoCount", "beginnerCount", "intermediateCount", "advancedCount",
+        "averageAiScore", "featuredChannels", "videos", "refreshedBy", "refreshedAt",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "YouTubeSkillProgress": {
+      "title": "YouTubeSkillProgress",
+      "description": "Per-user YouTube playlist watch progress and completed video IDs for a skill category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner student UID." },
+        "categoryId": {
+          "type": "string",
+          "enum": [
+            "DIGITAL_MARKETING",
+            "GRAPHIC_DESIGNING",
+            "COMMUNICATION_SKILLS",
+            "AI_TOOLS_PROMPTING",
+            "FREELANCING",
+            "COMPUTER_SKILLS",
+            "ENTREPRENEURSHIP"
+          ],
+          "description": "SkillCategory ID matching the document ID."
+        },
+        "completedVideoIds": { "type": "array", "description": "Bounded list (max 50) of completed YouTube video IDs." },
+        "lastWatchedVideoId": { "type": "string", "description": "Most recently opened YouTube video ID." },
+        "totalVideosCount": { "type": "integer", "description": "Snapshot count of videos in the skill playlist (0-18)." },
+        "progressPercent": { "type": "integer", "description": "User completion percentage 0-100." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "categoryId", "completedVideoIds", "lastWatchedVideoId",
+        "totalVideosCount", "progressPercent", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Published skill courses across 7 categories; Admin managed."
+    },
+    "/courses/{courseId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Ordered lessons, materials, and quiz questions belonging to a course."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user isolated student profile, preferences, XP, streak, and favorites."
+    },
+    "/users/{userId}/enrollments/{courseId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Per-user course enrollment and lesson/quiz progress tracking."
+    },
+    "/users/{userId}/dailyTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "Per-user daily practice tasks and completion history."
+    },
+    "/users/{userId}/youtubeProgress/{categoryId}": {
+      "schema": { "$ref": "#/entities/YouTubeSkillProgress" },
+      "description": "Per-user isolated YouTube AI playlist learning progress and completed video tracking."
+    },
+    "/youtubePlaylists/{categoryId}": {
+      "schema": { "$ref": "#/entities/YouTubeSkillPlaylist" },
+      "description": "Cached AI-curated YouTube educational playlists across the 7 existing skills with 24h stale-cache protection."
+    },
+    "/certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Verifiable Skill Up AI certificates scoped by userId and manageable by Admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted RBAC administrator lookup registry."
+    }
+  }
+}

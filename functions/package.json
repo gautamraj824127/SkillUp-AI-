@@ -1,0 +1,16 @@
+{
+  "name": "skill-up-ai-youtube-proxy",
+  "version": "1.0.0",
+  "description": "Secure Firebase Cloud Functions v2 backend proxy for Skill Up AI YouTube Data API v3 educational video discovery",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "test": "node --test test/youtubeProxy.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0"
+  }
+}

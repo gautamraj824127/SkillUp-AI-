@@ -1,0 +1,6 @@
+{
+  "name": "Skill Up AI",
+  "description": "AI-powered bilingual (English & Hindi) skill development platform with courses across 7 career categories, interactive lessons and quizzes, daily practice tasks, Gemini AI tutor, certificates, and admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

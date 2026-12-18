@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude device-bound Firebase Auth & App Check tokens from Android Auto Backup so stale tokens never corrupt sessions on reinstall -->
+    <exclude domain="sharedpref" path="com.google.firebase.auth.api.Store." />
+    <exclude domain="sharedpref" path="com.google.firebase.appcheck.debug.store." />
+    <exclude domain="file" path="datastore/skillup_auth_session.preferences_pb" />
+</full-backup-content>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-skillupa-c34842f3-22cc-46f6-bf02-fb42e547fdaa</string>
+    <string name="recaptcha_site_key" translatable="false">6LfE_TwuAAAAAE6IQVBxX7GBrY4FpxOoZxyhIX0r</string>
+</resources>

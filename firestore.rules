@@ -1,0 +1,506 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Verified email bootstrap admin (zero DB lookups, safe inside allow list)
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email == 'gautam824127000@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Full admin check for single-document reads and writes
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'DIGITAL_MARKETING',
+        'GRAPHIC_DESIGNING',
+        'COMMUNICATION_SKILLS',
+        'AI_TOOLS_PROMPTING',
+        'FREELANCING',
+        'COMPUTER_SKILLS',
+        'ENTREPRENEURSHIP'
+      ];
+    }
+
+    function isValidLevel(lvl) {
+      return lvl in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidCourse(data) {
+      return data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 120 &&
+        data.titleHi is string && data.titleHi.size() >= 2 && data.titleHi.size() <= 120 &&
+        data.category is string && isValidCategory(data.category) &&
+        data.descriptionEn is string && data.descriptionEn.size() >= 5 && data.descriptionEn.size() <= 1000 &&
+        data.descriptionHi is string && data.descriptionHi.size() >= 5 && data.descriptionHi.size() <= 1000 &&
+        data.level is string && isValidLevel(data.level) &&
+        data.instructor is string && data.instructor.size() >= 2 && data.instructor.size() <= 80 &&
+        data.durationLabel is string && data.durationLabel.size() >= 2 && data.durationLabel.size() <= 40 &&
+        data.thumbnailKey is string && data.thumbnailKey in ['digital_ai', 'creative_career'] &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.lessonCount is int && data.lessonCount >= 0 && data.lessonCount <= 100 &&
+        data.published is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLesson(data, courseId) {
+      return data.courseId is string && data.courseId == courseId &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 200 &&
+        data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 120 &&
+        data.titleHi is string && data.titleHi.size() >= 2 && data.titleHi.size() <= 120 &&
+        data.contentEn is string && data.contentEn.size() >= 10 && data.contentEn.size() <= 8000 &&
+        data.contentHi is string && data.contentHi.size() >= 10 && data.contentHi.size() <= 8000 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 180 &&
+        data.materials is list && data.materials.size() <= 10 &&
+        (data.materials.size() == 0 || data.materials[0] is map) &&
+        data.quizQuestions is list && data.quizQuestions.size() <= 10 &&
+        (data.quizQuestions.size() == 0 || data.quizQuestions[0] is map) &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.careerGoal is string && data.careerGoal.size() <= 120 &&
+        data.language is string && data.language in ['en', 'hi'] &&
+        data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.favoriteCourseIds is list && data.favoriteCourseIds.size() <= 50 &&
+        (data.favoriteCourseIds.size() == 0 || data.favoriteCourseIds[0] is string) &&
+        data.enrolledCoursesCount is int && data.enrolledCoursesCount >= 0 && data.enrolledCoursesCount <= 200 &&
+        data.completedCoursesCount is int && data.completedCoursesCount >= 0 && data.completedCoursesCount <= 200 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEnrollment(data, userId, courseId) {
+      return data.userId is string && data.userId == userId &&
+        data.courseId is string && data.courseId == courseId &&
+        data.courseTitle is string && data.courseTitle.size() >= 2 && data.courseTitle.size() <= 120 &&
+        data.courseCategory is string && isValidCategory(data.courseCategory) &&
+        data.completedLessonIds is list && data.completedLessonIds.size() <= 100 &&
+        (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.quizBestScore is int && data.quizBestScore >= 0 && data.quizBestScore <= 100 &&
+        data.status is string && data.status in ['active', 'completed'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 160 &&
+        data.titleHi is string && data.titleHi.size() >= 2 && data.titleHi.size() <= 160 &&
+        data.category is string && isValidCategory(data.category) &&
+        data.xpReward is int && data.xpReward >= 5 && data.xpReward <= 500 &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+        data.completed is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCertificate(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        data.courseId is string && isValidId(data.courseId) &&
+        data.courseTitle is string && data.courseTitle.size() >= 2 && data.courseTitle.size() <= 120 &&
+        data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+        data.verificationCode is string && data.verificationCode.size() >= 6 && data.verificationCode.size() <= 40 &&
+        data.status is string && data.status in ['issued', 'revoked'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidYouTubePlaylist(data, categoryId) {
+      return data.categoryId is string && data.categoryId == categoryId && isValidCategory(categoryId) &&
+        data.skillNameEn is string && data.skillNameEn.size() >= 2 && data.skillNameEn.size() <= 80 &&
+        data.skillNameHi is string && data.skillNameHi.size() >= 2 && data.skillNameHi.size() <= 80 &&
+        data.searchQueryUsed is string && data.searchQueryUsed.size() >= 2 && data.searchQueryUsed.size() <= 160 &&
+        data.sourceScopeNote is string && data.sourceScopeNote.size() >= 5 && data.sourceScopeNote.size() <= 300 &&
+        data.published is bool &&
+        data.videoCount is int && data.videoCount >= 0 && data.videoCount <= 18 &&
+        data.beginnerCount is int && data.beginnerCount >= 0 && data.beginnerCount <= 18 &&
+        data.intermediateCount is int && data.intermediateCount >= 0 && data.intermediateCount <= 18 &&
+        data.advancedCount is int && data.advancedCount >= 0 && data.advancedCount <= 18 &&
+        data.averageAiScore is int && data.averageAiScore >= 0 && data.averageAiScore <= 100 &&
+        data.featuredChannels is list && data.featuredChannels.size() <= 8 &&
+        (data.featuredChannels.size() == 0 || data.featuredChannels[0] is string) &&
+        data.videos is list && data.videos.size() <= 18 &&
+        (data.videos.size() == 0 || data.videos[0] is map) &&
+        data.refreshedBy is string && data.refreshedBy.size() >= 1 && data.refreshedBy.size() <= 128 &&
+        isValidTimestamp(data.refreshedAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidYouTubeProgress(data, userId, categoryId) {
+      return data.userId is string && data.userId == userId &&
+        data.categoryId is string && data.categoryId == categoryId && isValidCategory(categoryId) &&
+        data.completedVideoIds is list && data.completedVideoIds.size() <= 50 &&
+        (data.completedVideoIds.size() == 0 || data.completedVideoIds[0] is string) &&
+        data.lastWatchedVideoId is string && data.lastWatchedVideoId.size() <= 32 &&
+        data.totalVideosCount is int && data.totalVideosCount >= 0 && data.totalVideosCount <= 18 &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. Courses Catalog & Lessons Subcollection
+    match /courses/{courseId} {
+      allow get: if isSignedIn() && isValidId(courseId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isBootstrappedAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(courseId) &&
+        isValidCourse(incoming()) &&
+        incoming().keys().hasAll([
+          'titleEn', 'titleHi', 'category', 'descriptionEn', 'descriptionHi',
+          'level', 'instructor', 'durationLabel', 'thumbnailKey', 'rating',
+          'lessonCount', 'published', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'titleEn', 'titleHi', 'category', 'descriptionEn', 'descriptionHi',
+          'level', 'instructor', 'durationLabel', 'thumbnailKey', 'rating',
+          'lessonCount', 'published', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdBy == request.auth.uid &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(courseId) &&
+        isValidCourse(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleHi', 'category', 'descriptionEn', 'descriptionHi',
+          'level', 'instructor', 'durationLabel', 'thumbnailKey', 'rating',
+          'lessonCount', 'published', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(courseId) && isAdmin();
+
+      match /lessons/{lessonId} {
+        allow get: if isSignedIn() && isValidId(courseId) && isValidId(lessonId) &&
+          (existing().published == true || isAdmin());
+        allow list: if isSignedIn() && (resource.data.published == true || isBootstrappedAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(courseId) &&
+          isValidId(lessonId) &&
+          isValidLesson(incoming(), courseId) &&
+          incoming().keys().hasAll([
+            'courseId', 'orderIndex', 'titleEn', 'titleHi', 'contentEn', 'contentHi',
+            'durationMinutes', 'materials', 'quizQuestions', 'published', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'courseId', 'orderIndex', 'titleEn', 'titleHi', 'contentEn', 'contentHi',
+            'durationMinutes', 'materials', 'quizQuestions', 'published', 'createdAt', 'updatedAt'
+          ]) &&
+          existsAfter(/databases/$(database)/documents/courses/$(courseId)) &&
+          isAdmin();
+
+        allow update: if isSignedIn() &&
+          isValidId(courseId) &&
+          isValidId(lessonId) &&
+          isValidLesson(incoming(), courseId) &&
+          incoming().courseId == existing().courseId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderIndex', 'titleEn', 'titleHi', 'contentEn', 'contentHi',
+            'durationMinutes', 'materials', 'quizQuestions', 'published', 'updatedAt'
+          ]) &&
+          isAdmin();
+
+        allow delete: if isSignedIn() && isValidId(courseId) && isValidId(lessonId) && isAdmin();
+      }
+    }
+
+    // 5. User Profiles & Per-User Isolated Subcollections
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'careerGoal', 'language', 'xp', 'streakDays',
+          'favoriteCourseIds', 'enrolledCoursesCount', 'completedCoursesCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'careerGoal', 'language', 'xp', 'streakDays',
+          'favoriteCourseIds', 'enrolledCoursesCount', 'completedCoursesCount',
+          'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'careerGoal', 'language', 'xp', 'streakDays',
+              'favoriteCourseIds', 'enrolledCoursesCount', 'completedCoursesCount', 'updatedAt'
+            ])
+          ) ||
+          isAdmin()
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+
+      match /enrollments/{courseId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(courseId) &&
+          (request.auth.uid == userId || isAdmin());
+        allow list: if isSignedIn() && (request.auth.uid == userId || isBootstrappedAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(courseId) &&
+          request.auth.uid == userId &&
+          isValidEnrollment(incoming(), userId, courseId) &&
+          incoming().keys().hasAll([
+            'userId', 'courseId', 'courseTitle', 'courseCategory', 'completedLessonIds',
+            'progressPercent', 'quizBestScore', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'courseId', 'courseTitle', 'courseCategory', 'completedLessonIds',
+            'progressPercent', 'quizBestScore', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/courses/$(courseId));
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(courseId) &&
+          isValidEnrollment(incoming(), userId, courseId) &&
+          incoming().userId == existing().userId &&
+          incoming().courseId == existing().courseId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (request.auth.uid == userId &&
+              (existing().status != 'completed' || incoming().status == 'completed') &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'completedLessonIds', 'progressPercent', 'quizBestScore',
+                'status', 'courseTitle', 'courseCategory', 'updatedAt'
+              ])
+            ) ||
+            isAdmin()
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(courseId) &&
+          (request.auth.uid == userId || isAdmin());
+      }
+
+      match /dailyTasks/{taskId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(taskId) &&
+          (request.auth.uid == userId || isAdmin());
+        allow list: if isSignedIn() && (request.auth.uid == userId || isBootstrappedAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          request.auth.uid == userId &&
+          isValidDailyTask(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'titleEn', 'titleHi', 'category', 'xpReward',
+            'dateKey', 'completed', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'titleEn', 'titleHi', 'category', 'xpReward',
+            'dateKey', 'completed', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(taskId) &&
+          isValidDailyTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (request.auth.uid == userId &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'completed', 'titleEn', 'titleHi', 'updatedAt'
+              ])
+            ) ||
+            isAdmin()
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(taskId) &&
+          (request.auth.uid == userId || isAdmin());
+      }
+
+      match /youtubeProgress/{categoryId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidCategory(categoryId) &&
+          (request.auth.uid == userId || isAdmin());
+        allow list: if isSignedIn() && (request.auth.uid == userId || isBootstrappedAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidCategory(categoryId) &&
+          request.auth.uid == userId &&
+          isValidYouTubeProgress(incoming(), userId, categoryId) &&
+          incoming().keys().hasAll([
+            'userId', 'categoryId', 'completedVideoIds', 'lastWatchedVideoId',
+            'totalVideosCount', 'progressPercent', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'categoryId', 'completedVideoIds', 'lastWatchedVideoId',
+            'totalVideosCount', 'progressPercent', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidCategory(categoryId) &&
+          isValidYouTubeProgress(incoming(), userId, categoryId) &&
+          incoming().userId == existing().userId &&
+          incoming().categoryId == existing().categoryId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (request.auth.uid == userId &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'completedVideoIds', 'lastWatchedVideoId', 'totalVideosCount',
+                'progressPercent', 'updatedAt'
+              ])
+            ) ||
+            isAdmin()
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidCategory(categoryId) &&
+          (request.auth.uid == userId || isAdmin());
+      }
+    }
+
+    // 6. Certificates Collection
+    match /certificates/{certificateId} {
+      allow get: if isSignedIn() && isValidId(certificateId) &&
+        (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(certificateId) &&
+        isValidCertificate(incoming()) &&
+        incoming().keys().hasAll([
+          'userId', 'studentName', 'courseId', 'courseTitle', 'scorePercent',
+          'verificationCode', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'studentName', 'courseId', 'courseTitle', 'scorePercent',
+          'verificationCode', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        exists(/databases/$(database)/documents/courses/$(incoming().courseId)) &&
+        (
+          (incoming().userId == request.auth.uid && incoming().status == 'issued') ||
+          isAdmin()
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(certificateId) &&
+        isValidCertificate(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().courseId == existing().courseId &&
+        incoming().verificationCode == existing().verificationCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'scorePercent', 'studentName', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(certificateId) && isAdmin();
+    }
+
+    // 7. Trusted Admin Registry (Bootstrapped Admin Managed Only)
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isBootstrappedAdmin() && isValidId(userId);
+    }
+
+    // 8. Cached YouTube AI Skill Playlists (24h Stale-Cache Protection + Admin Override)
+    match /youtubePlaylists/{categoryId} {
+      allow get: if isSignedIn() && isValidCategory(categoryId) &&
+        (existing().published == true || isAdmin());
+      allow list: if isSignedIn() &&
+        (resource.data.published == true || isBootstrappedAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidCategory(categoryId) &&
+        isValidYouTubePlaylist(incoming(), categoryId) &&
+        incoming().keys().hasAll([
+          'categoryId', 'skillNameEn', 'skillNameHi', 'searchQueryUsed', 'sourceScopeNote',
+          'published', 'videoCount', 'beginnerCount', 'intermediateCount', 'advancedCount',
+          'averageAiScore', 'featuredChannels', 'videos', 'refreshedBy', 'refreshedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'categoryId', 'skillNameEn', 'skillNameHi', 'searchQueryUsed', 'sourceScopeNote',
+          'published', 'videoCount', 'beginnerCount', 'intermediateCount', 'advancedCount',
+          'averageAiScore', 'featuredChannels', 'videos', 'refreshedBy', 'refreshedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().refreshedBy == request.auth.uid &&
+        (incoming().published == true || isAdmin());
+
+      allow update: if isSignedIn() &&
+        isValidCategory(categoryId) &&
+        isValidYouTubePlaylist(incoming(), categoryId) &&
+        incoming().categoryId == existing().categoryId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().refreshedBy == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'skillNameEn', 'skillNameHi', 'searchQueryUsed', 'sourceScopeNote', 'published',
+          'videoCount', 'beginnerCount', 'intermediateCount', 'advancedCount',
+          'averageAiScore', 'featuredChannels', 'videos', 'refreshedBy', 'refreshedAt', 'updatedAt'
+        ]) &&
+        (
+          isAdmin() ||
+          (incoming().published == true &&
+            request.time >= existing().refreshedAt + duration.value(24, 'h'))
+        );
+
+      allow delete: if isSignedIn() && isValidCategory(categoryId) && isAdmin();
+    }
+  }
+}
